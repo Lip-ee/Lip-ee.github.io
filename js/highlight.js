@@ -132,6 +132,7 @@ const HIGHLIGHTERS = {
   md: markdown,
   yml: yaml,
   ts: (line) => tokenize(line, TS),
+  js: (line) => tokenize(line, TS),
   gd: (line) => tokenize(line, GD),
   sh: (line) => tokenize(line, SH),
 };

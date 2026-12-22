@@ -44,9 +44,9 @@ function drawEditor(ctx, w, h) {
     ctx.fill();
   });
   ctx.font = `15px ${MONO}`;
-  ['experiencia', '  liderhub.ts', 'projetos', '  debugando.yml', '  deploy-de-sexta.gd', '  mike-on-mars.gd', 'contato.sh', 'sobre.md'].forEach((f, i) => {
-    ctx.fillStyle = i === 7 ? '#f8f8f2' : '#a3a8c3';
-    if (i === 7) {
+  ['experiencia', '  liderhub.ts', 'projetos', '  debugando.yml', '  deploy-de-sexta.gd', '  mike-on-mars.gd', '  vagalume.js', 'contato.sh', 'sobre.md'].forEach((f, i) => {
+    ctx.fillStyle = i === 8 ? '#f8f8f2' : '#a3a8c3';
+    if (i === 8) {
       ctx.fillStyle = '#44475a';
       ctx.fillRect(0, 62 + i * 30, 190, 28);
       ctx.fillStyle = '#f8f8f2';

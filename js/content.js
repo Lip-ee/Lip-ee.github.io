@@ -18,6 +18,7 @@ export const LANGUAGES = {
   md: 'Markdown',
   ts: 'TypeScript',
   gd: 'GDScript',
+  js: 'JavaScript',
   yml: 'YAML',
   sh: 'Shell Script',
 };
@@ -26,6 +27,7 @@ export const BADGES = {
   md: { label: 'M↓', color: '#8be9fd' },
   ts: { label: 'TS', color: '#6fa8ff' },
   gd: { label: 'GD', color: '#50fa7b' },
+  js: { label: 'JS', color: '#ffb86c' },
   yml: { label: 'YML', color: '#ff79c6' },
   sh: { label: '>_', color: '#f1fa8c' },
   trophy: { label: '🏆', color: '#f1fa8c' },
@@ -67,6 +69,13 @@ export const CONSOLE_ITEMS = [
     en: { title: 'Mike on Mars', meta: 'NASA Space Apps Challenge 2026 · plays in the browser', desc: "A science game for kids aged 7 to 12: build Mike's base in Gale Crater, grow plants and face solar storms from real NASA data." },
   },
   {
+    id: 'vagalume',
+    game: true,
+    url: 'https://lip-ee.github.io/vagalume/',
+    pt: { title: 'Vagalume', meta: 'Terror · roda no navegador do computador', desc: 'Você é o vigia noturno de uma pizzaria do interior onde a festa junina nunca acabou. O trio de forró anda de madrugada, e a luz pode não durar até as 6.' },
+    en: { title: 'Vagalume', meta: 'Horror · plays in a desktop browser', desc: "You're the night guard at a small-town Brazilian pizzeria where the June festival never ended. The band walks at night, and the power may not last until 6 AM." },
+  },
+  {
     id: 'debugando',
     url: 'https://youtube.com/@debugandotv',
     pt: { title: 'Debugando', meta: 'YouTube · canal', desc: 'Games, filmes e séries explicados por dentro, com código de verdade.' },
@@ -103,6 +112,7 @@ Gosto de entender como as coisas funcionam e de explicar isso de um jeito que qu
 - [projetos/debugando.yml](#/debugando): o canal, meu projeto atual
 - [projetos/deploy-de-sexta.gd](#/deploy-de-sexta): jogo de navegador sobre deploy na sexta
 - [projetos/mike-on-mars.gd](#/mike-on-mars): jogo do NASA Space Apps Challenge 2026
+- [projetos/vagalume.js](#/vagalume): jogo de terror numa pizzaria de festa junina
 - [contato.sh](#/contact): como falar comigo
 
 <!-- dica: abra o terminal (Ctrl + \` ou o botão lá embaixo) e digite help -->`,
@@ -128,6 +138,7 @@ I like understanding how things work and explaining them in a way anyone can fol
 - [projects/debugando.yml](#/debugando): the channel, my current project
 - [projects/deploy-de-sexta.gd](#/deploy-de-sexta): a browser game about deploying on a Friday
 - [projects/mike-on-mars.gd](#/mike-on-mars): our game for the NASA Space Apps Challenge 2026
+- [projects/vagalume.js](#/vagalume): a horror game set in a Brazilian pizzeria
 - [contact.sh](#/contact): how to reach me
 
 <!-- tip: open the terminal (Ctrl + \` or the button below) and type help -->`,
@@ -322,6 +333,44 @@ func _ready():
     },
   },
   {
+    id: 'vagalume',
+    folder: 'projects',
+    lang: 'js',
+    name: { pt: 'vagalume.js', en: 'vagalume.js' },
+    body: {
+      pt: `// Vagalume
+// Jogo de terror. Você é o vigia noturno de uma pizzaria do interior de São Paulo,
+// a festa junina nunca saiu do teto, e o trio de forró anda de madrugada.
+
+export const JOGAR = "https://lip-ee.github.io/vagalume/";
+
+const feitoCom = "Claude Opus 5.6, pra um vídeo do Debugando";
+const inspiradoEm = "Five Nights at Freddy's";
+const jogueDeFone = true;
+
+// De poucos em poucos segundos, cada bicho joga um dado de 20 lados.
+function tentaAndar(bicho) {
+  const dado = 1 + Math.floor(Math.random() * 20);
+  if (dado <= bicho.nivel) bicho.anda();
+}`,
+      en: `// Vagalume ("Firefly")
+// A horror game. You're the night guard at a small-town pizzeria in Brazil,
+// the June festival never came down from the ceiling, and the band walks at night.
+
+export const PLAY = "https://lip-ee.github.io/vagalume/";
+
+const madeWith = "Claude Opus 5.6, for a Debugando video";
+const inspiredBy = "Five Nights at Freddy's";
+const wearHeadphones = true;
+
+// Every few seconds, each animal rolls a 20-sided die.
+function tryToMove(animal) {
+  const roll = 1 + Math.floor(Math.random() * 20);
+  if (roll <= animal.level) animal.move();
+}`,
+    },
+  },
+  {
     id: 'contact',
     lang: 'sh',
     runnable: true,
@@ -416,6 +465,7 @@ export const UI = {
       debugando: 'Esse canal explica como os jogos funcionam por dentro. Inclusive eu.',
       'deploy-de-sexta': 'Deploy na sexta? Nem os NPCs fazem isso.',
       'mike-on-mars': 'Marte! Eu nunca saí dessa janela.',
+      vagalume: 'Os bonecos de lá andam de madrugada. E o estranho sou eu.',
       contact: 'Fala com ele no LinkedIn. Eu tentei, mas NPC não tem perfil.',
       achievements: 'Olha quanta conquista. Eu tenho zero.',
       bug: ['Ei! Esse bug era meu amigo.', 'Menos um. Faltam... eu não sei contar.', 'Isso foi um bug ou uma feature?'],
@@ -528,6 +578,7 @@ export const UI = {
       debugando: 'This channel explains how games work on the inside. Including me.',
       'deploy-de-sexta': 'Deploying on a Friday? Not even NPCs do that.',
       'mike-on-mars': 'Mars! I have never left this window.',
+      vagalume: 'The puppets in there walk at night. And I am the weird one.',
       contact: "Reach him on LinkedIn. I tried, but NPCs don't get profiles.",
       achievements: 'Look at all those achievements. I have zero.',
       bug: ['Hey! That bug was my friend.', "One less. Only... I can't count.", 'Was that a bug or a feature?'],
