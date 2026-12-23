@@ -5,7 +5,7 @@
 import { criaTela } from './tela.js';
 
 export const SUSTO_QUADROS = 24;
-export const MENU_QUADROS = 20;
+export const MENU_QUADROS = 60;
 const BICHOS = ['urso', 'coelho', 'galinha', 'raposa'];
 const dois = (n) => String(n).padStart(2, '0'), serie = (nome, n) => Array.from({ length: n }, (_, k) => nome + dois(k));
 
@@ -74,7 +74,8 @@ export function textura(nome, reserva) {
 export const pronta = (nome) => prontas.has(nome);
 
 // ---------- séries: o menu e os sustos ----------
-export const ligaMenu = () => Promise.all(MENU.map((n) => pede(n, { fica: true })));
+// Sessenta quadros grandes não cabem todos na placa de um PC fraco: ficam os próximos da fila, e os que passaram saem sozinhos.
+export const ligaMenu = () => Promise.all(MENU.slice(0, 12).map((n, i) => pede(n, { fica: i === 0 })));
 export const desligaMenu = () => solta(MENU);
 
 const armados = new Set();

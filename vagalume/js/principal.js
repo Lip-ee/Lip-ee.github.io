@@ -204,10 +204,14 @@ function dica() {
   return '';
 }
 
-// Título: a banda respira no escuro. Vinte quadros para lá e para cá, misturados dois a dois.
+// Título: a banda respira no escuro, sessenta quadros para lá e para cá. Um quadro por vez: misturar dois vizinhos deixava o pelo dobrado.
+let bandaAntes = 'menu_00';
 function banda(claro) {
-  const n = fotos.MENU_QUADROS - 1, p = (agora * 6.5) % (2 * n), k = p > n ? 2 * n - p : p, a = Math.min(n - 1, Math.floor(k)), q = (i) => 'menu_' + String(i).padStart(2, '0');
-  foto(q(a), { outra: q(a + 1), mistura: k - a, claro, reserva: q(0) });
+  const n = fotos.MENU_QUADROS - 1, volta = 2 * n, q = (i) => { const r = ((i % volta) + volta) % volta; return 'menu_' + String(r > n ? volta - r : r).padStart(2, '0'); };
+  const k = Math.floor(agora * 20);
+  for (let i = 0; i < 10; i++) if (!fotos.pronta(q(k + i))) fotos.pede(q(k + i));
+  if (fotos.pronta(q(k))) bandaAntes = q(k);
+  foto(bandaAntes, { claro, reserva: 'menu_00' });
 }
 
 const TELAS = {
