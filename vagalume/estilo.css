@@ -10,7 +10,7 @@ body { display: grid; place-items: center; }
 #erro { position: absolute; left: 7%; bottom: 6%; margin: 0; color: #c9b48a; font: 700 20px 'Courier Prime'; }
 
 /* folha do modo de teste */
-#teste { position: fixed; left: 0; top: 0; padding: 10px 14px; background: #c9b48a; color: #33241a; font: 700 14px/1.35 'Courier Prime'; border-right: 3px solid #6e1f16; border-bottom: 3px solid #6e1f16; }
+#teste { position: fixed; left: 0; top: 0; padding: 10px 14px; background: rgb(201 180 138 / .97); color: #33241a; font: 700 14px/1.35 'Courier Prime'; border-right: 3px solid #6e1f16; border-bottom: 3px solid #6e1f16; }
 #teste[hidden] { display: none; }
 #teste p { margin: 6px 0; }
 #teste table { border-collapse: collapse; }

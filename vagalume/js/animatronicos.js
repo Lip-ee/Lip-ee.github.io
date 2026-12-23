@@ -6,7 +6,7 @@
 //   Jeremias  (coelho)   vem pela esquerda. Anda bastante e às vezes volta um cômodo.
 //   Dona Zuzu (galinha)  vem pela direita. Faz barulho na cozinha.
 //   Celeste   (raposa)   sai de trás da cortina aos poucos, quando ninguém olha a câmera dela. Aí corre.
-//   Seu Anselmo (urso)   só anda se ninguém está olhando para ele. Some no escuro, ri e não volta atrás.
+//   Seu Anselmo (urso)   só anda se ninguém está olhando para ele. No escuro só se ouve a sanfona respirar.
 
 import { NIVEIS, AJUSTE, RITMO, PORTA, BATIDA } from './regras.js';
 
@@ -16,29 +16,32 @@ const escolhe = (lista) => lista[Math.floor(Math.random() * lista.length)];
 // Para onde cada um pode ir a partir de cada lugar
 const CAMINHOS = {
   coelho: {
-    palco: ['salao', 'salao', 'deposito'],
-    salao: ['deposito', 'corredorA', 'corredorA'],
-    deposito: ['salao', 'corredorA'],
-    corredorA: ['cantoA', 'cantoA', 'deposito'],
-    cantoA: ['porta', 'porta', 'corredorA'],
+    palco: ['salao', 'salao', 'oficina'],
+    salao: ['oficina', 'varanda', 'varanda'],
+    oficina: ['salao', 'varanda'],
+    varanda: ['tanque', 'tanque', 'oficina'],
+    tanque: ['porta', 'porta', 'varanda'],
   },
   galinha: {
     palco: ['salao'],
-    salao: ['banheiros', 'cozinha', 'corredorB'],
-    banheiros: ['cozinha', 'corredorB', 'salao'],
-    cozinha: ['corredorB', 'banheiros'],
-    corredorB: ['cantoB', 'cantoB', 'salao'],
-    cantoB: ['porta', 'porta', 'corredorB'],
+    salao: ['banheiros', 'cozinha', 'fliperama'],
+    banheiros: ['cozinha', 'fliperama', 'salao'],
+    cozinha: ['fliperama', 'banheiros'],
+    fliperama: ['despensa', 'despensa', 'salao'],
+    despensa: ['porta', 'porta', 'fliperama'],
   },
-  urso: { palco: 'salao', salao: 'banheiros', banheiros: 'cozinha', cozinha: 'corredorB', corredorB: 'cantoB' },
+  urso: { palco: 'salao', salao: 'banheiros', banheiros: 'cozinha', cozinha: 'fliperama', fliperama: 'despensa' },
 };
 
 class Animatronico {
   constructor(quem, lado, intervalo, casa) {
-    Object.assign(this, { quem, lado, intervalo, casa, lugar: casa, nivel: 0, relogio: 0, sorte: '-' });
+    Object.assign(this, { quem, lado, intervalo, casa, lugar: casa, nivel: 0, relogio: 0, sorte: '-', aqui: 0 });
   }
 
-  prepara(nivel) { this.nivel = nivel; this.lugar = this.casa; this.relogio = Math.random() * this.intervalo; }
+  prepara(nivel) { this.nivel = nivel; this.lugar = this.casa; this.relogio = Math.random() * this.intervalo; this.aqui = 0; }
+
+  // Quem passa muito tempo no mesmo cômodo vai chegando perto da câmera
+  get perto() { return this.aqui > 7; }
 
   passa(dt, noite) {
     this.relogio += dt;
@@ -51,7 +54,7 @@ class Animatronico {
 
   vai(lugar, noite) {
     const de = this.lugar;
-    this.lugar = lugar;
+    this.lugar = lugar; this.aqui = 0;
     noite.avisa('andou', { quem: this.quem, de, para: lugar });
   }
 }
@@ -105,13 +108,13 @@ class Raposa extends Animatronico {
   age(noite) {
     if (this.presa > 0 || this.fase === 3) return;
     this.fase++;
-    if (this.fase === 3) { this.corrida = 18; this.vai('corredorA', noite); this.visto = false; }
+    if (this.fase === 3) { this.corrida = 18; this.vai('varanda', noite); this.visto = false; }
     else noite.avisa('cortina', { fase: this.fase });
   }
 
   corre(dt, noite) {
-    // Quem olhar o corredor A vê a corrida, e ela chega em seguida
-    if (!this.visto && noite.monitor && noite.camera === 'corredorA') { this.visto = true; this.corrida = 1.9; noite.avisa('corrida'); }
+    // Quem olhar a varanda vê a corrida, e ela chega em seguida
+    if (!this.visto && noite.monitor && noite.camera === 'varanda') { this.visto = true; this.corrida = 1.9; noite.avisa('corrida'); }
     this.corrida -= dt;
     if (!this.visto && this.corrida < 1.9) { this.visto = true; noite.avisa('corrida'); }
     if (this.corrida > 0) return;
@@ -146,13 +149,14 @@ class Urso extends Animatronico {
   anda(noite) {
     if (this.lugar === 'dentro') return;
     if (noite.monitor && noite.camera === this.lugar) { this.pressa = 0.5; return; }   // está sendo olhado: não anda
-    if (this.lugar === 'cantoB') {
+    if (this.lugar === 'despensa') {
       // Só entra com o monitor erguido e a porta aberta; porta fechada o manda um passo para trás
       if (!noite.monitor) { this.pressa = 0.5; return; }
-      if (noite.portas.D) this.vai('corredorB', noite);
+      // Nas primeiras noites ele ainda hesita: chega na porta aberta, desiste e volta mais tarde
+      if (noite.portas.D || Math.random() > 0.02 + this.nivel * 0.05) this.vai('fliperama', noite);
       else { this.vai('dentro', noite); this.espera = 0; }
     } else this.vai(CAMINHOS.urso[this.lugar], noite);
-    noite.avisa('risada', { lugar: this.lugar });
+    noite.avisa('sanfona', { lugar: this.lugar });
   }
 }
 

@@ -42,7 +42,7 @@ export class Noite {
     if (this.apagao) return this.passaApagao(dt);
     this.gastaEnergia((GASTO_BASE * this.consumo + GASTO_EXTRA[this.numero]) * dt);
     if (this.apagao) return;
-    for (const bicho of Object.values(this.bichos)) { bicho.passa(dt, this); if (this.fim) return; }
+    for (const bicho of Object.values(this.bichos)) { bicho.aqui += dt; bicho.passa(dt, this); if (this.fim) return; }
   }
 
   // ---------- o que o vigia faz ----------

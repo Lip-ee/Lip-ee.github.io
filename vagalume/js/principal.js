@@ -1,14 +1,17 @@
 // Começo de tudo: carrega, escuta mouse e teclado e passa de uma tela para a outra.
-// As regras da noite estão em noite.js; a dos animatrônicos, em animatronicos.js.
+// As regras da noite estão em noite.js; a dos animatrônicos, em animatronicos.js; o que se ouve, em ambiente.js.
 
 import { CAMERAS } from './regras.js';
 import { Noite } from './noite.js';
 import { Sala } from './sala.js';
+import { Ambiente } from './ambiente.js';
 import { noTubo } from './tela.js';
-import { carregaImagens, totalDeImagens, tela, textura, SUSTO_QUADROS } from './imagens.js';
-import { desenhaMonitor, cameraNoPonto } from './monitor.js';
-import { RECADOS, HOLERITES } from './recados.js';
+import * as fotos from './imagens.js';
+import { tela, textura } from './imagens.js';
+import { desenhaMonitor, preparaCameras, cameraNoPonto } from './monitor.js';
+import { RECADOS, HOLERITES, ABERTURA, FINAIS } from './recados.js';
 import * as som from './sons.js';
+import { tocaXote, paraXote, paraCaixinha } from './musica.js';
 import * as cartao from './cartao.js';
 
 const DEBUG = new URLSearchParams(location.search).has('debug');
@@ -16,17 +19,22 @@ const palco = document.getElementById('palco'), cena = document.getElementById('
 const PRONTAS = { urso: 3, coelho: 4, galinha: 4, raposa: 4 };   // níveis com que a escala especial abre na primeira vez
 
 // ---------- progresso salvo ----------
-const progresso = { aberta: 1, feitas: [], niveis: { ...PRONTAS } };
-try { Object.assign(progresso, JSON.parse(localStorage.getItem('vagalume') || '{}')); } catch { /* cartão ilegível: começa outro */ }
+const novoCartao = () => ({ aberta: 1, feitas: [], niveis: { ...PRONTAS }, viuFesta: false });
+const progresso = { ...novoCartao(), ajustes: { volume: 8, sensivel: 5, brilho: 5 } }, ajustes = progresso.ajustes;
+try { const { ajustes: a, ...resto } = JSON.parse(localStorage.getItem('vagalume') || '{}'); Object.assign(progresso, resto); Object.assign(ajustes, a); } catch { /* cartão ilegível: começa outro */ }
 const salva = () => { try { localStorage.setItem('vagalume', JSON.stringify(progresso)); } catch { /* sem espaço ou proibido */ } };
+function aplicaAjustes() { som.poeVolume((ajustes.volume / 8) ** 1.6 * 0.9); tela()?.clareia(0.6 + ajustes.brilho * 0.08); }
 
 // ---------- estado ----------
 let estado = 'carga', desde = 0, agora = 0, velocidade = 1;
-let noite = null, sala = new Sala(), carga = 0;
-let mx = 0.5, my = 0.5, naBorda = false, sobre = null, carimbar = 0;
+let noite = null, sala = new Sala(), ambiente = null, carga = 0;
+let folha = '', folhaDe = '';                             // papel por cima de tudo: 'pausa' ou 'regulagem'
+let mx = 0.5, my = 0.5, naBorda = false, sobre = null, carimbar = 0, rasgar = false;
 let subida = 0, chiado = 0, falha = 0, recado = 0, recadoAberto = false;
-let quemPegou = null, panela = 4, ambiente = 20, feitos = new Set();
-let menuFoto = 0, menuAte = 3;
+let quemPegou = null, feitos = new Set(), confere = 0;
+let filme = null;                                         // cenas em sequência: abertura e finais
+let sabe = {};                                            // o que o jogador já fez (para as dicas da 1ª noite)
+let olhar = { nome: '', ate: 3 };                         // no título: quem se mexe quando você não espera
 
 function vai(novo) { estado = novo; desde = agora; feitos = new Set(); ultimaChave = ''; }
 const passou = () => agora - desde;
@@ -34,107 +42,100 @@ function umaVez(nome, quando, faz) { if (passou() >= quando && !feitos.has(nome)
 
 // ---------- telas ----------
 function abreMenu() {
-  som.calaTudo(); som.laco('fundo', 0.4, { em: 1.2 }); som.laco('noite', 0.16, { em: 1.2 });
-  noite = null; vai('menu');
+  som.calaTudo(); som.vira(0); paraCaixinha(); fotos.desarmaTudo(); fotos.ligaMenu();
+  som.laco('amb_palco', 0.3, { em: 1.2 }); som.laco('fundo', 0.2, { em: 1.2 }); tocaXote('titulo', { em: 2 });
+  noite = null; folha = ''; rasgar = false; vai('menu');
 }
 
 function comeca(numero, { hora = 0, semRecado = false } = {}) {
+  sala = new Sala();
   noite = new Noite(numero, { escolhidos: progresso.niveis, horaInicial: hora, avisa: ouve });
-  sala = new Sala(); carimbar = 0; subida = 0; chiado = 0; falha = 0; recado = 0; recadoAberto = false; naBorda = true;
-  som.calaTudo();
+  ambiente = new Ambiente(noite, sala);
+  carimbar = 0; subida = 0; chiado = 0; falha = 0; recado = 0; recadoAberto = false; naBorda = true; folha = ''; sabe = {};
+  som.calaTudo(); paraXote(); paraCaixinha(); fotos.desarmaTudo(); fotos.desligaMenu(); preparaCameras(noite, 0);
   if (hora || semRecado) return entraNaSala();
-  vai('abertura');
+  if (numero === 1) passaFilme(ABERTURA, () => vai('abertura')); else vai('abertura');
 }
 
 function entraNaSala() {
-  som.laco('ventilador', 0.34, { em: 0.8 }); som.laco('fundo', 0.42, { em: 2 }); som.laco('noite', 0.07, { em: 2 }); som.laco('reator', 0.02);
   recadoAberto = estado === 'abertura' && !!RECADOS[noite.numero];
+  ambiente.comeca(); if (recadoAberto) som.toca('papel1', { vol: 0.5 });
   vai(recadoAberto ? 'recado' : 'noite');
+}
+
+function passaFilme(cenas, depois) {
+  filme = { cenas, depois, n: -1, antes: null }; vai('filme'); seguinte();
+}
+function seguinte() {
+  const f = filme; f.antes = f.n >= 0 ? f.cenas[f.n][0] : null; f.n++;
+  if (f.n >= f.cenas.length) { const { depois } = f; filme = null; depois(); return; }
+  vai('filme'); const s = f.cenas[f.n][3];
+  if (f.cenas[f.n + 1]) fotos.pede(f.cenas[f.n + 1][0]);
+  if (s === 'xote') tocaXote('festa', { em: 0.8 }); else if (s === 'silencio') { paraXote(0.02); som.toca('luz_desliga', { vol: 0.8, taxa: 0.6 }); som.laco('fundo', 0.3, { em: 1 }); } else if (s) som.toca(s, { vol: 0.8, espera: 0.7 });
 }
 
 function venceu() {
   const n = noite.numero;
   if (n < 7) { if (!progresso.feitas.includes(n)) progresso.feitas.push(n); progresso.aberta = Math.max(progresso.aberta, n + 1); }
-  salva();
-  carimbar = n < 7 ? n : 0;
+  salva(); carimbar = n < 7 ? n : 0;
 }
 
 function depoisDasSeis() {
   const n = noite.numero, tudoVinte = Object.values(progresso.niveis).every((v) => v === 20);
   som.calaTudo();
-  if (HOLERITES[n] && (n !== 7 || tudoVinte)) { vai('recibo'); som.toca('carimbo', { vol: 0.9, espera: 0.5 }); } else abreMenu();
+  const recibo = () => { if (HOLERITES[n] && (n !== 7 || tudoVinte)) { vai('recibo'); som.toca('carimbo', { vol: 0.9, espera: 0.5 }); } else abreMenu(); };
+  if (FINAIS[n]) passaFilme(FINAIS[n], recibo); else recibo();
 }
 
 // ---------- o que a noite avisa ----------
-const LADO = { E: -0.85, D: 0.85 };
-const ONDE = { palco: [0, 0.1], salao: [0, 0.16], deposito: [-0.35, 0.2], teatrinho: [-0.4, 0.2], banheiros: [0.4, 0.2], cozinha: [0.5, 0.2], corredorA: [-0.6, 0.4], cantoA: [-0.8, 0.62], corredorB: [0.6, 0.4], cantoB: [0.8, 0.62], porta: [0, 0.75], dentro: [0, 0.25] };
-
 function ouve(evento, d = {}) {
-  if (evento === 'andou') {
-    const b = noite.bichos[d.quem], naPorta = d.para === 'porta' || d.de === 'porta';
-    const pan = naPorta ? LADO[b.lado] : ONDE[d.para][0], vol = d.de === 'porta' ? 0.55 : ONDE[d.para][1];
-    // o urso não faz passo: dele só se ouve a risada
-    if (d.quem !== 'urso' && d.para !== 'dentro') som.toca('passos', { vol: vol * 1.5, pan, taxa: d.quem === 'galinha' ? 1.12 : 0.92, eco: 0.7, abafa: 500 + vol * 4200, de: Math.random() * 3, dura: 2.6 });
-    if (noite.monitor && (d.de === noite.camera || d.para === noite.camera)) falha = 1.2 + Math.random() * 1.6;
-  } else if (evento === 'cortina') som.toca('rangido2', { vol: 0.12, pan: -0.4, eco: 0.8, abafa: 1200 });
-  else if (evento === 'corrida') som.toca('corrida', { vol: 1.1, pan: -0.8, eco: 0.55 });
-  else if (evento === 'bateu') { som.toca('batidas', { vol: 1.2, pan: -0.8, eco: 0.35 }); sala.bate(1); }
-  else if (evento === 'risada') som.toca('risada', { vol: 0.35 + ONDE[d.lugar][1] * 0.6, pan: ONDE[d.lugar][0], taxa: 0.78, eco: 1, abafa: 700 + ONDE[d.lugar][1] * 1800 });
-  else if (evento === 'porta') { som.toca('botao', { vol: 0.5, pan: LADO[d.lado] }); som.toca(d.fechada ? 'porta_fecha' : 'porta_abre', { vol: d.fechada ? 0.95 : 0.7, pan: LADO[d.lado], eco: 0.22 }); if (d.fechada) sala.bate(0.45); }
-  else if (evento === 'luz') {
-    som.toca(d.acesa ? 'luz_liga' : 'luz_desliga', { vol: 0.6, pan: LADO[d.lado] });
-    const b = d.lado === 'E' ? noite.bichos.coelho : noite.bichos.galinha;
-    if (d.acesa && b.lugar === 'porta' && !b.visto) { b.visto = true; som.toca('batidas', { vol: 0.75, pan: LADO[d.lado], taxa: 0.55, eco: 0.9, dura: 1.3 }); som.toca('rangido1', { vol: 0.8, pan: LADO[d.lado], taxa: 0.7, eco: 0.8 }); }
-    if (b.lugar !== 'porta') b.visto = false;
-  } else if (evento === 'emperrado') som.toca('clique', { vol: 0.8, pan: LADO[d.lado], taxa: 0.75 });
-  else if (evento === 'monitor') { som.toca(d.erguido ? 'monitor_sobe' : 'monitor_desce', { vol: 0.7 }); if (d.erguido) chiado = 1; }
-  else if (evento === 'camera') { chiado = 1; som.toca('clique', { vol: 0.5 }); som.toca('chuvisco', { vol: 0.4, dura: 0.22, de: Math.random() * 10 }); }
-  else if (evento === 'apagou') { som.motoresParam(); som.toca('luz_desliga', { vol: 1, taxa: 0.55, eco: 0.5 }); som.toca('porta_abre', { vol: 0.8, taxa: 0.8, eco: 0.5, espera: 0.25 }); som.laco('noite', 0.12, { em: 3 }); }
-  else if (evento === 'apagao') {
-    if (d.fase === 'caixinha') { som.toca('passos', { vol: 1, pan: -0.8, taxa: 0.72, eco: 0.8, dura: 3.2 }); som.tocaCaixinha(); }
-    else { som.paraCaixinha(); som.laco('fundo', 0, { em: 0.5 }); som.toca('passos', { vol: 1.2, pan: -0.4, taxa: 0.66, eco: 0.3, espera: 1.4, de: 2, dura: 2.4 }); }
-  } else if (evento === 'seis') { som.calaTudo(0.5); venceu(); vai('seis'); }
-  else if (evento === 'pegou') { quemPegou = d.quem; som.calaTudo(0.02); som.toca('grito_' + d.quem, { vol: 1.5 }); vai('susto'); }
-}
-
-// Barulhos que dependem de onde cada um está
-function barulhos(dt) {
-  const { galinha, urso } = noite.bichos, ouvindo = noite.monitor && noite.camera === 'cozinha';
-  if (galinha.lugar === 'cozinha' && !noite.apagao) {
-    panela -= dt;
-    if (panela < 0) { panela = 4 + Math.random() * 7; som.toca(Math.random() < 0.5 ? 'panela1' : 'panela2', { vol: ouvindo ? 0.9 : 0.22, pan: ouvindo ? 0 : 0.55, eco: ouvindo ? 0.15 : 0.8, abafa: ouvindo ? 0 : 1100 }); }
-  }
-  if (urso.lugar === 'cozinha' && ouvindo && Math.random() < dt * 0.12) som.toca('risada', { vol: 0.6, taxa: 0.7, abafa: 1500, eco: 0.4 });
-  const dentro = Object.values(noite.bichos).some((b) => b.lugar === 'dentro');
-  som.laco('respira', dentro && noite.monitor ? 0.75 : 0, { em: 0.6 });
-  if (noite.apagao) return;
-  som.laco('chuvisco', noite.monitor ? (falha > 0 ? 0.3 : 0.022) : 0, { em: 0.05 });
-  som.laco('reator', noite.luzes.E || noite.luzes.D ? 0.26 : 0.02, { em: 0.03 });
-  ambiente -= dt;                                             // e de vez em quando a casa estala, longe
-  if (ambiente < 0) { ambiente = 28 + Math.random() * 55; som.toca(Math.random() < 0.5 ? 'rangido1' : 'rangido2', { vol: 0.3, pan: Math.random() * 1.6 - 0.8, taxa: 0.6 + Math.random() * 0.3, abafa: 650, eco: 1 }); }
+  ambiente?.ouve(evento, d);
+  if (evento === 'andou' && noite?.monitor && (d.de === noite.camera || d.para === noite.camera)) falha = 1 + Math.random() * 1.4;
+  else if (evento === 'monitor') { if (d.erguido) { chiado = 1; sabe.monitor = true; } }
+  else if (evento === 'camera') chiado = 1;
+  else if (evento === 'luz') sabe.luz = true;
+  else if (evento === 'seis') { som.calaTudo(0.5); paraCaixinha(); paraXote(); venceu(); vai('seis'); }
+  else if (evento === 'pegou') { quemPegou = d.quem; som.calaTudo(0.02); paraCaixinha(); paraXote(0.01); fotos.armaSusto(d.quem); vai('susto'); }
 }
 
 // ---------- mouse e teclado ----------
 function lugarDoMouse(e) { const r = papel.getBoundingClientRect(); mx = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); my = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)); }
-const jogando = () => estado === 'noite';
+const jogando = () => estado === 'noite' && !folha;
 function mexeMonitor() { if (jogando() && !recadoAberto && (subida === 0 || subida === 1)) noite.mexeMonitor(); }
+function telaCheia() { if (document.fullscreenElement) document.exitFullscreen(); else palco.requestFullscreen?.().catch(() => {}); }
+
+function abreFolha(qual) { folhaDe = folha; folha = qual; som.toca('papel2', { vol: 0.45 }); if (noite) som.pausa(true); }
+function fechaFolha() { folha = folhaDe; folhaDe = ''; if (!folha) som.pausa(false); }
+function clicaNaFolha(nome) {
+  if (!nome) return;
+  if (nome === 'pronto' || nome === 'volta') return fechaFolha();
+  if (nome === 'regulagem') { folhaDe = 'pausa'; folha = 'regulagem'; return; }
+  if (nome === 'larga') { folha = folhaDe = ''; som.pausa(false); return abreMenu(); }
+  if (nome === 'cheia') return telaCheia();
+  const [qual, v] = nome.split('_'); ajustes[qual] = qual === 'volume' && +v === 1 && ajustes.volume === 1 ? 0 : +v; aplicaAjustes(); salva(); som.toca('caneta', { vol: 0.6, dura: 0.3 });
+}
 
 function clica() {
   som.acorda();
-  if (estado === 'entrar') return abreMenu();
   const nome = cartao.alvoEm(mx * papel.width, my * papel.height);
+  if (folha) return clicaNaFolha(nome);
+  if (estado === 'entrar') { aplicaAjustes(); return abreMenu(); }
+  if (estado === 'filme' && passou() > 0.5) return seguinte();
+  if (estado === 'abertura' && passou() > 0.6) return entraNaSala();
   if (estado === 'menu' && nome) {
-    if (nome === 'apaga') { Object.assign(progresso, { aberta: 1, feitas: [], niveis: { ...PRONTAS } }); salva(); carimbar = 0; ultimaChave = ''; som.toca('carimbo', { vol: 0.5, taxa: 1.5 }); return; }
-    som.toca('carimbo', { vol: 0.8 });
+    if (nome === 'rasga') { if (rasgar) { Object.assign(progresso, novoCartao()); salva(); carimbar = 0; som.toca('papel2', { vol: 0.9 }); } else som.toca('clique', { vol: 0.4 }); rasgar = !rasgar; return; }
+    rasgar = false;
+    if (nome === 'regulagem') return abreFolha('regulagem');
+    som.toca('ponto', { vol: 0.8 });
     if (nome === 'escala') vai('escala'); else comeca(+nome.slice(5));
   } else if (estado === 'escala' && nome) {
-    if (nome === 'volta') { som.toca('clique', { vol: 0.5 }); abreMenu(); }
+    if (nome === 'volta') { som.toca('clique', { vol: 0.5 }); vai('menu'); }
     else if (nome === 'vintes') { for (const q in progresso.niveis) progresso.niveis[q] = 20; salva(); som.toca('clique', { vol: 0.6 }); }
-    else if (nome === 'bate') { som.toca('carimbo', { vol: 0.8 }); comeca(7); }
+    else if (nome === 'bate') { som.toca('ponto', { vol: 0.8 }); comeca(7); }
     else mudaNivel(nome.split('_')[1], nome.startsWith('mais') ? 1 : -1);
-  } else if ((estado === 'recado' || recadoAberto) && nome === 'guarda') { som.toca('clique', { vol: 0.3, taxa: 0.7 }); recadoAberto = false; if (estado === 'recado') vai('noite'); }
+  } else if ((estado === 'recado' || recadoAberto) && nome === 'guarda') { som.toca('papel2', { vol: 0.5 }); recadoAberto = false; if (estado === 'recado') vai('noite'); }
   else if (estado === 'recibo' && passou() > 1) abreMenu();
-  else if (estado === 'fim' && passou() > 0.8) abreMenu();
+  else if (estado === 'fim' && nome) { if (nome === 'denovo') { const n = noite.numero; som.toca('ponto', { vol: 0.8 }); comeca(n, { semRecado: true }); } else abreMenu(); }
   else if (jogando()) clicaNaSala();
 }
 
@@ -146,8 +147,12 @@ function clicaNaSala() {
   const a = sala.alvo(mx, my);
   if (a?.tipo === 'porta') noite.mexePorta(a.lado);
   else if (a?.tipo === 'luz') noite.mexeLuz(a.lado);
-  else if (a?.tipo === 'recado' && RECADOS[noite.numero] && !noite.apagao) { recadoAberto = true; recado = 0; som.toca('clique', { vol: 0.3, taxa: 0.7 }); }
-  else if (a?.tipo === 'chapeu') som.toca('lingua', { vol: 0.5, pan: -0.3 });
+  else if (!a || noite.apagao) return;
+  else if (a.tipo === 'recado' && RECADOS[noite.numero]) { recadoAberto = true; recado = 0; som.toca('papel1', { vol: 0.5 }); }
+  else if (a.tipo === 'chapeu') som.toca('lingua', { vol: 0.5, pan: 0.3 });
+  else if (a.tipo === 'gnomo') som.toca('triangulo_fechado', { vol: 0.4, pan: 0.15, taxa: 1.3 });
+  else if (a.tipo === 'telefone') ambiente.mexeTelefone();
+  else if (a.tipo === 'radio') ambiente.mexeRadio();
 }
 
 addEventListener('mousemove', (e) => {
@@ -160,98 +165,146 @@ addEventListener('keydown', (e) => {
   if (e.repeat || e.target.closest?.('#teste')) return;
   const k = e.key.toLowerCase();
   if (k === 'm') som.alternaMudo();
-  else if (k === 'f') { if (document.fullscreenElement) document.exitFullscreen(); else palco.requestFullscreen?.(); }
-  else if (k === 'escape' && noite && !['susto', 'seis'].includes(estado)) abreMenu();
+  else if (k === 'f') telaCheia();
+  else if (k === 'escape') { if (folha) fechaFolha(); else if (['noite', 'recado'].includes(estado)) abreFolha('pausa'); else if (estado === 'escala') vai('menu'); else if (estado === 'filme') seguinte(); }
   else if (!jogando() || recadoAberto) return;
   else if (k === ' ') { e.preventDefault(); mexeMonitor(); }
   else if (noite.monitor) { if (/^\d$/.test(k)) noite.trocaCamera(Object.keys(CAMERAS)[(+k + 9) % 10]); }
   else if (k === 'a') noite.mexePorta('E'); else if (k === 'd') noite.mexePorta('D');
   else if (k === 'q') noite.mexeLuz('E'); else if (k === 'e') noite.mexeLuz('D');
 });
+// trocou de janela no meio do turno: o relógio para
+addEventListener('blur', () => { if (estado === 'noite' && !folha && !DEBUG) abreFolha('pausa'); });
 
 // ---------- um quadro ----------
 let ultimaChave = '';
 function pinta(chave, faz) {                                    // os papéis só são redesenhados quando algo muda
-  chave = `${estado}|${chave}|${papel.width}`;
+  chave = [estado, chave, papel.width, folha, folha && [sobre, ajustes.volume, ajustes.sensivel, ajustes.brilho, !!document.fullscreenElement]].join('|');
   if (chave === ultimaChave) return;
   ultimaChave = chave; cartao.limpa(papel.width / 1920); faz();
+  if (folha === 'pausa') cartao.desenhaPausa(sobre); else if (folha) cartao.desenhaRegulagem(ajustes, !!document.fullscreenElement, sobre);
 }
 const suave = (a, b) => { const k = Math.max(0, Math.min(1, (passou() - a) / (b - a))); return Math.round(k * k * (3 - 2 * k) * 60) / 60; };
-const foto = (nome, op = {}) => tela().imagem({ imagem: textura(nome), outra: textura(op.outra || nome), mistura: op.mistura || 0, claro: op.claro ?? 1, chiado: op.chiado || 0, zoom: op.zoom || 1, desvio: op.desvio || [0, 0], t: agora % 100 });
+const foto = (nome, op = {}) => tela().imagem({ imagem: textura(nome, op.reserva), outra: textura(op.outra || nome, nome), mistura: op.mistura || 0, claro: op.claro ?? 1, chiado: op.chiado || 0, zoom: op.zoom || 1, desvio: op.desvio || [0, 0], t: agora % 100 });
+
+// Chama os sustos para a placa de vídeo quando o dono chega perto, e dispensa quando ele vai embora
+function confereSustos() {
+  const { coelho, galinha, raposa, urso } = noite.bichos, em = (b, ...l) => l.includes(b.lugar);
+  const perto = { coelho: em(coelho, 'tanque', 'porta', 'dentro'), galinha: em(galinha, 'despensa', 'porta', 'dentro'), raposa: raposa.fase >= 2, urso: em(urso, 'despensa', 'dentro') || !!noite.apagao || noite.energia < 3 };
+  for (const [q, sim] of Object.entries(perto)) if (sim) fotos.armaSusto(q); else fotos.desarmaSusto(q);
+  if (raposa.fase >= 2) for (let k = 0; k < 8; k++) fotos.pede('cam_varanda_raposa' + k);          // a corrida na varanda não pode engasgar
+}
+
+function dica() {
+  if (noite.numero !== 1 || noite.hora > 1) return '';
+  if (Math.abs(sala.giro) > 0.35) sabe.gira = true;
+  if (!sabe.gira) return 'Leve o mouse até a beirada da tela para olhar as portas';
+  if (!sabe.luz) return 'Perto da porta: botão branco acende o lado de fora, vermelho fecha';
+  if (!sabe.monitor) return 'Encoste o mouse na borda de baixo, ou aperte espaço: câmeras';
+  return '';
+}
+
+// Título: a banda respira no escuro. Vinte quadros para lá e para cá, misturados dois a dois.
+function banda(claro) {
+  const n = fotos.MENU_QUADROS - 1, p = (agora * 6.5) % (2 * n), k = p > n ? 2 * n - p : p, a = Math.min(n - 1, Math.floor(k)), q = (i) => 'menu_' + String(i).padStart(2, '0');
+  foto(q(a), { outra: q(a + 1), mistura: k - a, claro, reserva: q(0) });
+}
 
 const TELAS = {
-  carga() { pinta(Math.round(carga * 100), () => cartao.desenhaCarga(carga, false)); },
-  entrar() { pinta('', () => cartao.desenhaCarga(1, true)); },
+  carga() {                                                     // a fachada vai acendendo conforme o jogo carrega
+    const luz = carga * (Math.random() < 0.08 ? 0.55 : 1); foto('ab_fachada', { claro: 0.05 + luz * 0.95 });
+    pinta(Math.round(carga * 100), () => cartao.desenhaCarga(carga, false));
+  },
+  entrar() { foto('ab_fachada', { claro: Math.random() < 0.02 ? 0.8 : 1, zoom: 1 + Math.min(20, passou()) * 0.002 }); pinta('', () => cartao.desenhaCarga(1, true)); },
 
   menu() {
-    if (agora > menuAte) { menuFoto = menuFoto ? 0 : 1 + Math.floor(Math.random() * 2); menuAte = agora + (menuFoto ? 0.07 + Math.random() * 0.16 : 2 + Math.random() * 7); }
-    foto('menu_' + menuFoto, { claro: suave(0, 1.2) * (Math.random() < 0.015 ? 0.6 : 0.97 + Math.random() * 0.03) });
+    if (agora > olhar.ate) { olhar = olhar.nome || Math.random() < 0.35 ? { nome: '', ate: agora + 5 + Math.random() * 9 } : { nome: Math.random() < 0.65 ? 'menu_olha' : 'menu_some', ate: agora + 0.12 + Math.random() * 0.3 }; if (olhar.nome) som.toca('lampada', { vol: 0.25, pan: 0.3 }); else { fotos.pede('menu_olha'); fotos.pede('menu_some'); } }
+    const claro = suave(0, 1.6) * (Math.random() < 0.012 ? 0.6 : 0.97 + Math.random() * 0.03);
+    if (olhar.nome && fotos.pronta(olhar.nome) && passou() > 4) foto(olhar.nome, { claro }); else banda(claro);
     const k = carimbar ? suave(0.9, 1.05) : 0;
     if (carimbar) umaVez('carimbo', 1.03, () => som.toca('carimbo', { vol: 1 }));
-    pinta([sobre, k, carimbar, progresso.aberta, progresso.feitas].join(), () => { cartao.desenhaMenu(progresso, sobre, carimbar); if (carimbar && k > 0) cartao.carimbaMenu(carimbar, k); });
+    pinta([sobre, k, carimbar, progresso.aberta, progresso.feitas, rasgar, progresso.viuFesta].join(), () => { cartao.desenhaMenu(progresso, sobre, carimbar, rasgar); if (carimbar && k > 0) cartao.carimbaMenu(carimbar, k); });
   },
-  escala() { foto('menu_0', { claro: 0.16 }); pinta([sobre, Object.values(progresso.niveis)].join(), () => cartao.desenhaEscala(progresso.niveis, sobre)); },
+  escala() { banda(0.2); pinta([sobre, Object.values(progresso.niveis)].join(), () => cartao.desenhaEscala(progresso.niveis, sobre)); },
 
-  abertura() {
-    foto('menu_0', { claro: 0 });
-    const k = Math.min(suave(0.3, 0.9), 1 - suave(2.4, 3.1));
-    pinta(k, () => cartao.desenhaAbertura(noite.numero, k));
-    if (passou() > 3.3) entraNaSala();
+  filme() {
+    const [nome, dura, texto] = filme.cenas[filme.n], k = suave(0, 1.1), z = 1.02 + passou() * 0.006;
+    if (filme.antes && k < 1) foto(filme.antes, { outra: nome, mistura: k, zoom: 1.03 }); else foto(nome, { claro: filme.antes ? 1 : k, zoom: z });
+    const v = Math.min(suave(1, 1.8), 1 - suave(dura - 0.8, dura)); pinta(v, () => cartao.desenhaLegenda(texto, v, true));
+    if (passou() > dura) seguinte();
   },
+  abertura() {
+    const some = 1 - suave(3.2, 3.9); foto('ab_ponto', { claro: 0.62 * some * suave(0, 0.5), zoom: 1.12 });
+    umaVez('ponto', 0.7, () => som.toca('ponto', { vol: 0.9 }));
+    const k = Math.min(suave(0.6, 0.9), some); pinta(k, () => cartao.desenhaAbertura(noite.numero, k));
+    if (passou() > 4) entraNaSala();
+  },
+
   recado(dt) { TELAS.noite(dt, true); },
   noite(dt, lendo = false) {
-    if (!lendo) {
+    if (folha) dt = 0;
+    if (!lendo && dt) {
       let falta = dt * velocidade;
       while (falta > 0 && !noite.fim) { const p = Math.min(0.1, falta); noite.passa(p); falta -= p; }
-      if (!jogando()) return;
-      barulhos(dt);
+      if (estado !== 'noite') return;
+      ambiente.passa(dt);
     }
+    if ((confere -= dt) <= 0) { confere = 0.3; confereSustos(); preparaCameras(noite, agora % 1000); }
     subida = noite.monitor ? Math.min(1, subida + dt / 0.24) : Math.max(0, subida - dt / 0.2);
     chiado = Math.max(0, chiado - dt * 3.2); falha = Math.max(0, falha - dt);
     recado = recadoAberto ? Math.min(1, recado + dt * 3.2) : 0;
-    sala.passa(dt, noite, mx, noite.monitor || recadoAberto);
+    if (dt) sala.passa(dt, noite, mx, noite.monitor || recadoAberto, 0.4 + ajustes.sensivel * 0.12);
     const s = subida * subida * (3 - 2 * subida);
     if (s < 1) sala.desenha(noite, agora % 1000);
-    if (!noite.apagao || s > 0) desenhaMonitor(noite, { subida: s, chiado: falha > 0 ? 0.9 : 0.045 + chiado, falha: falha > 0 ? 0.7 : chiado * 0.6, t: agora % 1000 });
-    const r = Math.round((1 - (1 - recado) ** 3) * 40) / 40;
-    pinta([noite.hora, Math.ceil(noite.energia), noite.consumo, s > 0, !!noite.apagao, recadoAberto, r, sobre].join(), () => {
-      if (s === 0) cartao.desenhaAvisos(noite);
+    if (!noite.apagao || s > 0) {
+      const virou = desenhaMonitor(noite, { subida: s, chiado: falha > 0 ? 0.9 : 0.045 + chiado, falha: falha > 0 ? 0.7 : chiado * 0.6, t: agora % 1000, dt });
+      if (virou === 'comeca') { tocaXote('radio', { em: 0.02 }); if (!progresso.viuFesta) { progresso.viuFesta = true; salva(); } } else if (virou === 'acaba') { paraXote(0.02); chiado = 1; }
+    }
+    const r = Math.round((1 - (1 - recado) ** 3) * 40) / 40, d = lendo || recadoAberto ? '' : dica();
+    pinta([noite.hora, Math.ceil(noite.energia), noite.consumo, s > 0, !!noite.apagao, recadoAberto, r, d, recadoAberto && sobre].join(), () => {
+      if (s === 0) cartao.desenhaAvisos(noite, d);
       if (recadoAberto) cartao.desenhaRecado(noite.numero, r, sobre);
     });
   },
 
   susto() {
-    const t = passou(), q = Math.floor(t * 26), n = q < SUSTO_QUADROS ? q : SUSTO_QUADROS - 4 + [0, 2, 1, 3][q % 4], forte = Math.max(0, 1 - t * 0.7);
-    if (t < 0.95) foto(`susto_${quemPegou}_${n}`, { zoom: 1.04 + t * 0.16, desvio: [(Math.random() - 0.5) * 0.03 * forte, (Math.random() - 0.5) * 0.035 * forte], claro: 1.05 + Math.random() * 0.25, chiado: t > 0.8 ? 0.35 : 0 });
-    else { foto('cam_deposito_vazio', { claro: 0, chiado: 1 }); umaVez('chuvisco', 0, () => som.laco('chuvisco', 0.55, { em: 0.01 })); }
+    // um instante de escuro e silêncio, e aí ele vem
+    const ultimo = `susto_${quemPegou}_${fotos.SUSTO_QUADROS - 1}`;
+    if (!feitos.has('grito')) {
+      if (passou() < 0.38 || (!fotos.pronta(ultimo) && passou() < 2.5)) { foto('ab_fachada', { claro: 0 }); pinta('', () => {}); return; }
+      feitos.add('grito'); desde = agora; som.toca(quemPegou === 'raposa' ? 'susto_celeste' : 'susto_' + quemPegou, { vol: quemPegou === 'galinha' ? 2.2 : 1.5 });
+    }
+    const t = passou(), N = fotos.SUSTO_QUADROS, q = Math.floor(t * 25), n = q < N ? q : N - 4 + [0, 2, 1, 3][q % 4], forte = Math.min(1, t * 2);
+    if (t < 1.22) foto(`susto_${quemPegou}_${String(n).padStart(2, '0')}`, { zoom: 1.05 + t * 0.05, desvio: [(Math.random() - 0.5) * 0.02 * forte, (Math.random() - 0.5) * 0.026 * forte], claro: 1.1 + Math.random() * 0.15, chiado: t > 1.08 ? 0.35 : 0 });
+    else { foto('ab_fachada', { claro: 0, chiado: 1 }); umaVez('chuvisco', 0, () => { som.laco('chuvisco', 0.5, { em: 0.01 }); fotos.desarmaTudo(); fotos.pede('fim_' + quemPegou); }); }
     pinta('', () => {});
-    if (t > 2.7) { som.laco('chuvisco', 0.05, { em: 0.6 }); som.laco('fundo', 0.35, { em: 2 }); vai('fim'); }
+    if (t > 2.9) { som.laco('chuvisco', 0.04, { em: 0.6 }); som.laco('fundo', 0.35, { em: 2 }); vai('fim'); }
   },
   fim() {
-    const k = suave(0.4, 1.8); foto('cam_deposito_encaram', { claro: k * 0.55, chiado: 0.13 + (1 - suave(0, 0.8)) * 0.8, zoom: 1.12 });
-    pinta(k, () => cartao.desenhaFim(quemPegou, noite.hora, k));
+    const k = suave(0.4, 1.8); foto('fim_' + quemPegou, { claro: k * 1.25, chiado: 0.05 + (1 - suave(0, 0.8)) * 0.85, zoom: 1.03 + Math.min(14, passou()) * 0.003 });
+    pinta([k, sobre].join(), () => cartao.desenhaFim(quemPegou, noite.hora, k, sobre));
   },
   seis() {
-    const virou = passou() > 2.6, k = suave(2.9, 4.2);
-    foto(virou ? 'relogio_1' : 'relogio_0', { claro: suave(0.2, 1.8) * (1 - suave(9.6, 10.6)), zoom: 1.02 + Math.min(12, passou()) * 0.004 });
-    umaVez('tique', 2.6, () => som.toca('clique', { vol: 0.7, taxa: 0.8 })); umaVez('sino', 2.9, () => som.toca('sino', { vol: 0.9, eco: 0.25 })); umaVez('galo', 6.4, () => som.toca('galo', { vol: 0.4, pan: 0.5, eco: 0.5 }));
-    pinta(k * (1 - suave(9.6, 10.6)), () => cartao.desenhaSeis(k * (1 - suave(9.6, 10.6))));
+    const virou = passou() > 2.6, dia = suave(4.4, 7.4), k = suave(2.9, 4), fecha = 1 - suave(9.6, 10.6);
+    foto(virou ? 'seis_1' : 'seis_0', { outra: virou ? 'seis_2' : 'seis_0', mistura: dia, claro: suave(0.2, 1.8) * fecha, zoom: 1.03 + Math.min(12, passou()) * 0.004 });
+    umaVez('tique', 2.6, () => som.toca('clique', { vol: 0.7, taxa: 0.8 })); umaVez('sino', 2.9, () => som.toca('sino', { vol: 0.9, eco: 0.25 })); umaVez('galo', 6.2, () => som.toca('galo', { vol: 0.4, pan: -0.2, eco: 0.5 }));
+    pinta(k * fecha, () => cartao.desenhaSeis(k * fecha));
     if (passou() > 10.8) depoisDasSeis();
   },
-  recibo() { foto('relogio_1', { claro: 0.22 * suave(0, 1), zoom: 1.1 }); pinta(sobre, () => cartao.desenhaRecibo(noite.numero, sobre)); },
+  recibo() { foto('seis_2', { claro: 0.3 * suave(0, 1), zoom: 1.1 }); pinta(sobre, () => cartao.desenhaRecibo(noite.numero, sobre)); },
 };
 
 function olhaMouse() {
   sobre = cartao.alvoEm(mx * papel.width, my * papel.height);
   let mao = !!sobre || estado === 'entrar';
-  if (jogando() && !recadoAberto) { const p = subida === 1 ? noTubo(mx, my) : null; mao = subida === 1 ? !!(p && cameraNoPonto(p)) : subida === 0 && !!sala.alvo(mx, my); }
+  if (jogando() && !recadoAberto) { const p = subida === 1 ? noTubo(mx, my) : null; mao = subida === 1 ? !!(p && cameraNoPonto(p)) : subida === 0 && !noite.apagao && !!sala.alvo(mx, my); }
   papel.style.cursor = mao ? 'pointer' : 'default';
 }
 
 let antes = 0;
 function quadro(ms) {
   requestAnimationFrame(quadro);
-  const dt = Math.min(0.1, (ms - antes) / 1000); antes = ms; agora += dt;
+  const dt = Math.max(0, Math.min(0.1, (ms - antes) / 1000)); antes = ms; agora += dt;
   olhaMouse();
   TELAS[estado](dt);
 }
@@ -266,19 +319,19 @@ function ajusta() {
 // ---------- para o modo de teste e para quem quiser olhar por dentro ----------
 window.__jogo = {
   get estado() { return estado; }, get noite() { return noite; }, get bichos() { return noite?.bichos; }, get energia() { return noite?.energia; }, get hora() { return noite?.hora; },
-  get sala() { return sala; }, get subida() { return subida; }, progresso,
+  get sala() { return sala; }, get subida() { return subida; }, get folha() { return folha; }, get ambiente() { return ambiente; }, progresso, fotos, som,
   get velocidade() { return velocidade; }, set velocidade(v) { velocidade = v; },
-  comeca, abreMenu, vira(g) { sala.giro = g; }, mouse(x, y) { mx = x; my = y; }, clica(x, y) { mx = x; my = y; clica(); },
+  comeca, abreMenu, vira(g) { sala.giro = g; }, mouse(x, y) { mx = x; my = y; }, clica(x, y) { mx = x; my = y; clica(); }, filme(n) { passaFilme(n ? FINAIS[n] : ABERTURA, abreMenu); },
   mexe(quem) { const b = noite.bichos[quem]; b.presa = 0; if (quem === 'urso') b.anda(noite); else b.age(noite); },
 };
 
 async function liga() {
   cartao.abreCartao(papel);
   await Promise.all(['400 40px Caprasimo', '700 40px "Courier Prime"', '400 40px "Courier Prime"', '400 40px VT323'].map((f) => document.fonts.load(f)));
+  await fotos.abreTela(cena); aplicaAjustes();
   ajusta(); addEventListener('resize', ajusta); requestAnimationFrame(quadro);
-  let feito = 0; const avanca = () => { carga = ++feito / (totalDeImagens + 30); };
-  await Promise.all([carregaImagens(cena, avanca), som.carregaSons(avanca)]);
-  ajusta();
+  let feito = 0; const avanca = () => { carga = ++feito / (fotos.totalDeImagens + som.totalDeSons); };
+  await Promise.all([fotos.carregaImagens(avanca), som.carregaSons(avanca)]);
   if (DEBUG) (await import('./teste.js')).abre(window.__jogo);
   vai('entrar');
 }

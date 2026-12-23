@@ -18,16 +18,19 @@ export function abre(jogo) {
     <p>energia <button data-energia="100">100</button> <button data-energia="5">5</button> <button data-energia="0">acabar</button>
        <label><input type="checkbox" id="t-imortal"> ninguém me pega</label></p>
     <table>${Object.entries(NOMES).map(([q, nome]) => `<tr><td>${nome}</td><td id="t-${q}"></td><td><button data-mexe="${q}">mexer</button> <button data-pega="${q}">susto</button></td></tr>`).join('')}</table>
-    <p><button data-faz="seis">dar 6 horas</button> <button data-faz="libera">liberar todas as noites</button></p>`;
+    <p><button data-faz="seis">dar 6 horas</button> <button data-faz="libera">liberar todas as noites</button></p>
+    <p><button data-faz="abertura">abertura</button> <button data-faz="final5">final da 5ª</button> <button data-faz="final6">final da 6ª</button> <button data-faz="festa">festa de 88 (câmera 02)</button></p>`;
   document.body.append(folha);
 
   folha.addEventListener('click', (e) => {
     const { faz, vel, energia, mexe, pega } = e.target.dataset, n = jogo.noite;
     if (faz === 'ir') jogo.comeca(+folha.querySelector('#t-noite').value, { hora: +folha.querySelector('#t-hora').value, semRecado: true });
     if (faz === 'libera') { jogo.progresso.aberta = 7; if (jogo.estado === 'menu') jogo.abreMenu(); }
+    if (faz === 'abertura') jogo.filme(0); else if (faz === 'final5') jogo.filme(5); else if (faz === 'final6') jogo.filme(6);
     if (vel) jogo.velocidade = +vel;
     if (!n || jogo.estado !== 'noite') return;
     if (faz === 'seis') n.tempo = 539.5;
+    if (faz === 'festa') { n.tempo = 17; if (!n.monitor) n.mexeMonitor(); n.trocaCamera('salao'); }
     if (energia) { n.energia = +energia || 0.001; }
     if (mexe) jogo.mexe(mexe);
     if (pega) { n.imortal = false; n.pega(pega); }
