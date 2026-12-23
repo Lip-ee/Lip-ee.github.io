@@ -45,6 +45,9 @@ export const ACHIEVEMENTS = [
   { id: 'video', icon: '📺', pt: ['Bora pro canal', 'Abriu o Debugando ou um dos vídeos.'], en: ['Off to the channel', 'Opened Debugando or one of its videos.'] },
   { id: 'gamer', icon: '🎮', pt: ['Player 1', 'Abriu um dos jogos no quarto.'], en: ['Player 1', 'Opened one of the games in the room.'] },
   { id: 'pad', icon: '🕹️', secret: true, pt: ['Pegou o controle', 'Usou um controle de videogame de verdade no quarto.'], en: ['Picked up the controller', 'Used a real game controller in the room.'] },
+  { id: 'cubo', icon: '🧩', secret: true, pt: ['Sub-10', 'Fez o cubo mágico se resolver sozinho.'], en: ['Sub-10', "Made the Rubik's cube solve itself."] },
+  { id: 'reator', icon: '💠', secret: true, pt: ['Gênio, bilionário...', 'Ligou o reator da estante.'], en: ['Genius, billionaire...', 'Powered up the reactor on the shelf.'] },
+  { id: 'luz', icon: '💡', secret: true, pt: ['Conta de luz', 'Mexeu em todas as luzes do quarto.'], en: ['Electric bill', 'Played with every light in the room.'] },
   { id: 'sudo', icon: '🚫', secret: true, pt: ['Boa tentativa', 'Tentou usar sudo.'], en: ['Nice try', 'Tried to use sudo.'] },
   { id: 'friday', icon: '🔥', secret: true, pt: ['Vive perigosamente', 'Rodou deploy numa sexta-feira.'], en: ['Living dangerously', 'Ran deploy on a Friday.'] },
   { id: 'npc', icon: '🧍', secret: true, pt: ['Deixa o NPC em paz', 'Clicou no NPC 10 vezes.'], en: ['Leave the NPC alone', 'Clicked the NPC 10 times.'] },
@@ -430,7 +433,9 @@ export const UI = {
     locked: 'bloqueada',
     npcLabel: 'NPC. Clique pra conversar, dois cliques pra mandar embora.',
     roomRole: 'Dev na LíderHub e criador do Debugando',
-    roomHint: 'Clique no computador, na TV ou no videogame',
+    roomHint: 'Arraste pra girar. Clique no computador, na TV ou no videogame',
+    roomTheme: 'Trocar a cor do LED',
+    roomDay: 'Dia ou noite',
     actGames: 'Jogos',
     psGames: 'Jogos',
     psMedia: 'Mídia',
@@ -443,7 +448,10 @@ export const UI = {
     roomNav: 'Atalhos do quarto',
     actPortfolio: 'Portfolio',
     backToRoom: 'Voltar pro quarto',
-    room: { pc: 'Entrar no portfolio', tv: 'Debugando: abrir o canal', console: 'Videogame: escolher um jogo' },
+    room: {
+      pc: 'Entrar no portfolio', tv: 'Debugando: abrir o canal', console: 'Videogame: escolher um jogo', cubo: 'Cubo mágico', lampada: 'Abajur',
+      luminaria: 'Luminária', janela: 'Virar dia ou noite', reator: 'Hmm, o que é isso?', led: 'Trocar a cor do LED',
+    },
     npc: {
       greet: 'Olá, viajante. Bem-vindo à casa do Filipe.',
       ambient: [
@@ -543,7 +551,9 @@ export const UI = {
     locked: 'locked',
     npcLabel: 'NPC. Click to chat, double-click to send him away.',
     roomRole: 'Developer at LíderHub and creator of Debugando',
-    roomHint: 'Click the computer, the TV or the console',
+    roomHint: 'Drag to rotate. Click the computer, the TV or the console',
+    roomTheme: 'Change the LED color',
+    roomDay: 'Day or night',
     actGames: 'Games',
     psGames: 'Games',
     psMedia: 'Media',
@@ -556,7 +566,10 @@ export const UI = {
     roomNav: 'Room shortcuts',
     actPortfolio: 'Portfolio',
     backToRoom: 'Back to the room',
-    room: { pc: 'Enter the portfolio', tv: 'Debugando: open the channel', console: 'Console: pick a game' },
+    room: {
+      pc: 'Enter the portfolio', tv: 'Debugando: open the channel', console: 'Console: pick a game', cubo: "Rubik's cube", lampada: 'Lamp',
+      luminaria: 'Desk lamp', janela: 'Switch day or night', reator: 'Hmm, what is this?', led: 'Change the LED color',
+    },
     npc: {
       greet: "Hello, traveler. Welcome to Filipe's place.",
       ambient: [

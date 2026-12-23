@@ -1200,10 +1200,10 @@ svg {
 /* ---------- Conquistas: aviso estilo Xbox 360 ---------- */
 
 .trophy-pop {
-    position: absolute;
+    position: fixed;
     left: 0;
     right: 0;
-    top: calc(var(--titlebar-h) + 48px);
+    top: max(72px, 11vh);
     z-index: 40;
     display: flex;
     justify-content: center;
@@ -1488,14 +1488,34 @@ svg {
 }
 
 .room-gl {
-    touch-action: manipulation;
+    touch-action: none;
+    cursor: grab;
+}
+
+/* Céu do lado de fora: de dia o fundo clareia junto com o quarto. */
+.room-stage::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, #54719f 0%, #7d8fb4 55%, #b79c98 100%);
+    opacity: 0;
+    transition: opacity 1.2s ease;
+}
+
+.room.is-day .room-stage::before {
+    opacity: 1;
+}
+
+.room.is-day .room-role,
+.room.is-day .room-hint {
+    color: #fff;
 }
 
 .room-tv {
     position: relative;
     width: 1280px;
     height: 720px;
-    background: #0d0d12;
+    background: #050508;
 }
 
 .room-tv iframe {
@@ -1518,14 +1538,43 @@ svg {
     background: radial-gradient(circle at 50% 40%, #3a1d5c, #0d0d12 70%);
 }
 
-.room-tv-card span {
+/* A TV começa desligada (preta) e acende junto com o quarto. */
+.room-tv > * {
+    opacity: 0;
+    transition: opacity 0.6s ease;
+}
+
+.room-tv.is-on > .room-tv-card,
+.room-tv.is-on > iframe.is-ready {
+    opacity: 1;
+}
+
+.room-tv-card img {
+    border-radius: 50%;
+}
+
+.room-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.room-tool {
     display: grid;
     place-items: center;
-    width: 260px;
-    height: 180px;
-    border-radius: 48px;
-    background: #ff0033;
-    font-size: 100px;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--bg-deep);
+    border: 1px solid var(--line);
+    font-size: 15px;
+    transition: transform 0.2s ease;
+}
+
+.room-tool:hover,
+.room-tool:focus-visible {
+    background: var(--line);
+    transform: scale(1.08);
 }
 
 .room-top,
@@ -1575,6 +1624,7 @@ svg {
 
 .room-hint {
     margin: 0;
+    text-align: center;
     color: var(--muted);
     font-size: 13px;
     text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
@@ -1594,13 +1644,11 @@ svg {
     gap: 8px;
     padding: 10px 16px;
     border-radius: 999px;
-    background: rgba(25, 26, 33, 0.72);
+    background: rgba(25, 26, 33, 0.9);
     border: 1px solid rgba(248, 248, 242, 0.14);
     color: var(--fg);
     font-size: 14px;
     text-decoration: none;
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
     transition:
         background 0.2s ease,
         transform 0.2s ease,

@@ -496,6 +496,25 @@ function roomAction(id) {
   trophies.unlock('video');
 }
 
+// O que acontece dentro do quarto (cubo, luzes, reator...) vira conquista ou estado de botão.
+const touchedLights = new Set();
+
+function roomEvent(id, detail) {
+  if (['lampada', 'luminaria', 'janela', 'led'].includes(id)) {
+    touchedLights.add(id);
+    if (touchedLights.size === 4) trophies.unlock('luz');
+  }
+  if (id === 'janela') {
+    const day = detail === 'dia';
+    $('#room').classList.toggle('is-day', day);
+    $('#room-day').setAttribute('aria-pressed', String(day));
+    $('#room-day span').textContent = day ? '🌙' : '☀️';
+  }
+  if (id === 'cubo' || id === 'reator') trophies.unlock(id);
+}
+$('#room-theme').addEventListener('click', () => room?.nextTheme());
+$('#room-day').addEventListener('click', () => room?.toggleDay());
+
 for (const act of document.querySelectorAll('.room-act')) {
   const id = act.dataset.target;
   act.addEventListener('pointerenter', () => room?.highlight(id));
@@ -532,7 +551,7 @@ function bootRoom(deepLink) {
 
   import('./room.js')
     .then(({ createRoom }) =>
-      createRoom({ stage: $('#room-stage'), tip: $('#room-tip'), labels: () => ui().room, onAction: roomAction }),
+      createRoom({ stage: $('#room-stage'), tip: $('#room-tip'), labels: () => ui().room, onAction: roomAction, onEvent: roomEvent }),
     )
     .then((r) => {
       clearTimeout(slow);
