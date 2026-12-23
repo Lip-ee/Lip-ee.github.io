@@ -1609,9 +1609,9 @@ svg {
 
 .room-role {
     margin: 2px 0 0;
-    color: var(--muted);
+    color: #e4e6f4; /* fica por cima da parede roxa */
     font-size: 14px;
-    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7), 0 2px 10px rgba(0, 0, 0, 0.6);
 }
 
 .room-bottom {

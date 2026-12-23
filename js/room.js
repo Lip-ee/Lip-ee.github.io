@@ -657,10 +657,19 @@ export async function createRoom({ stage, tip, labels, onAction, onEvent = () =>
   /* ---------- Câmera ---------- */
 
   const look = new THREE.Vector3(1.85, 0.80, 1.87);
-  const HOME = { az: Math.atan2(1, 1.05), el: Math.asin(0.78 / Math.hypot(1, 0.78, 1.05)) };
-  const orbit = { az: 0, el: 0, zoom: 1, azT: 0, elT: 0, zoomT: 1 };
+  // Vista inicial. Deitado: perto e baixo, na altura de quem está no quarto; janela estreita afasta pra não cortar os lados.
+  // Em pé (celular): mais do alto, com o quarto inteiro.
+  const home = () => (camera.aspect < 1
+    ? { az: 0.761, el: 0.494, zoom: 1 }
+    : { az: 0.75, el: 0.197, zoom: Math.max(1, 1.546 * Math.min(1, camera.aspect / 1.72)) });
+  const orbit = { az: 0, el: 0, zoom: 1, azT: 0, elT: 0, zoomT: 1, touched: false };
+  const zoomBy = (k) => {
+    orbit.touched = true;
+    orbit.zoomT = clamp(orbit.zoomT * k, 1, 2.2);
+  };
   const spherical = (az, el) => new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
   function overview() {
+    const { az, el } = home();
     const v = THREE.MathUtils.degToRad(camera.fov);
     const h = 2 * Math.atan(Math.tan(v / 2) * camera.aspect);
     const portrait = camera.aspect < 1;
@@ -670,7 +679,7 @@ export async function createRoom({ stage, tip, labels, onAction, onEvent = () =>
     if (portrait) target.y -= 0.35;
     const near = clamp((orbit.zoom - 1) / 1.2, 0, 1);
     target.lerp(new THREE.Vector3(1.7, 0.75, 1.6), near * 0.6);
-    return { pos: target.clone().addScaledVector(spherical(HOME.az + orbit.az, HOME.el + orbit.el), dist), target };
+    return { pos: target.clone().addScaledVector(spherical(az + orbit.az, el + orbit.el), dist), target };
   }
   // Pontos de zoom: o monitor de baixo (portfolio) e a TV (onde aparece a tela do videogame).
   const FOCUS = {
@@ -731,6 +740,7 @@ export async function createRoom({ stage, tip, labels, onAction, onEvent = () =>
     dust.px.value = screen.value.y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    if (!orbit.touched) orbit.zoom = orbit.zoomT = home().zoom; // quem já mexeu no zoom fica com o seu
     mirrorTarget?.dispose();
     mirrorTarget = null;
     if (q.mirror) {
@@ -914,11 +924,11 @@ export async function createRoom({ stage, tip, labels, onAction, onEvent = () =>
       if (drags.size === 2) {
         const [a, b] = [...drags.values()];
         const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-        if (pinch) orbit.zoomT = clamp(orbit.zoomT * (d / pinch), 1, 2.2);
+        if (pinch) zoomBy(d / pinch);
         pinch = d;
       } else if (moved > 8) {
         orbit.azT = clamp(orbit.azT - dx * 0.0045, -0.62, 0.62);
-        orbit.elT = clamp(orbit.elT + dy * 0.0035, -0.28, 0.42);
+        orbit.elT = clamp(orbit.elT + dy * 0.0035, 0.15 - home().el, 0.91 - home().el);
         canvas.style.cursor = 'grabbing';
         tip.hidden = true;
       }
@@ -949,7 +959,7 @@ export async function createRoom({ stage, tip, labels, onAction, onEvent = () =>
   canvas.addEventListener('wheel', (e) => {
     if (mode !== 'overview') return;
     e.preventDefault();
-    orbit.zoomT = clamp(orbit.zoomT * Math.exp(-e.deltaY * 0.0012), 1, 2.2);
+    zoomBy(Math.exp(-e.deltaY * 0.0012));
   }, { passive: false });
 
   /* ---------- Loop ---------- */
